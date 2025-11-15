@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Embedding Generator</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 16px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      padding: 8px;
+      font-family: inherit;
+      font-size: 14px;
+    }
+    button {
+      padding: 8px 16px;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+    pre {
+      background: #111827;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 260px;
+      overflow: auto;
+      font-size: 12px;
+    }
+    .row {
+      margin-top: 16px;
+    }
+    .status {
+      margin-top: 8px;
+      font-size: 13px;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <h1>Embedding Generator</h1>
+  <p>Enter sentences or text, and this will call your backend to generate vector embeddings and download them as a JSON file.</p>
+
+  <div class="row">
+    <label for="input-text"><strong>Input text</strong></label><br />
+    <textarea id="input-text" placeholder="Type or paste your text here..."></textarea>
+  </div>
+
+  <div class="row">
+    <label for="doc-id"><strong>Optional ID</strong></label><br />
+    <input id="doc-id" type="text" placeholder="e.g., doc1" />
+  </div>
+
+  <div class="row">
+    <button id="btn-generate">Generate Embedding JSON</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <div class="row">
+    <strong>Preview:</strong>
+    <pre id="preview">(No data yet)</pre>
+  </div>
+
+  <script>
+    const btn = document.getElementById("btn-generate");
+    const statusEl = document.getElementById("status");
+    const previewEl = document.getElementById("preview");
+    const inputText = document.getElementById("input-text");
+    const inputId = document.getElementById("doc-id");
+
+    btn.addEventListener("click", async () => {
+      const text = inputText.value.trim();
+      const id = inputId.value.trim() || null;
+
+      if (!text) {
+        alert("Please enter some text first.");
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = "Generating embedding...";
+      previewEl.textContent = "";
+
+      try {
+        const res = await fetch("/embed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, id }),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `HTTP ${res.status}`);
+        }
+
+        const data = await res.json();
+
+        // Show preview nicely
+        previewEl.textContent = JSON.stringify(data, null, 2);
+        statusEl.textContent = "Embedding generated. Downloading JSON...";
+
+        // Trigger download as a JSON file
+        const blob = new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        });
+
+        const filename = (data.id || "embedding") + ".json";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+        statusEl.textContent = `Downloaded ${filename}`;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error: " + err.message;
+        previewEl.textContent = "Error: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
