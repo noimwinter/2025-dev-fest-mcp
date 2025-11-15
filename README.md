@@ -39,7 +39,7 @@ A UI (served from `/public`) that:
 
 ## 🔧 Installation
 
-### 1. Install dependencies
+### Install dependencies
 ```bash
 npm install
 ```
